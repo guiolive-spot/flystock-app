@@ -10,7 +10,11 @@ were made from which lab stock.
 - **Google sign-in:** the lab head approves members and can make others admins.
 - **Bring your existing spreadsheet:** the importer adapts to any column layout.
 
-Setting up your own copy takes about 30 minutes and needs no programming; see [Setup](#setup-about-20-minutes-one-time).
+> ### 👉 New here? Follow the **[step-by-step installation guide](docs/INSTALL-GUIDE.md)**
+> It's written for people with no coding experience. The **[setup page](https://guiolive-spot.github.io/flystock-app/setup.html)**
+> gives you FlyStock already configured for your lab, so no file editing is needed. About 45 minutes, once.
+
+The [Setup](#setup-about-20-minutes-one-time) section below is the short version, for people comfortable editing files.
 
 | Dashboard | Stock details | Phone |
 |---|---|---|

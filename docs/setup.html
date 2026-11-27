@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyStock Setup</title>
+<meta name="description" content="Download FlyStock already configured for your lab's Firebase project — no file editing needed.">
+<link rel="icon" href="setup-icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f6f7f4; --surface: #fff; --text: #1d231c; --muted: #5f6b5c; --border: #d9ded3;
+    --primary: #2f6b3a; --primary-ink: #fff; --soft: #e1eee0; --danger: #b3261e; --danger-soft: #fbe3e1; --warn-soft: #fff0d1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121512; --surface: #1b1f1a; --text: #e6ebe3; --muted: #9ba897; --border: #333b31;
+      --primary: #7fc28a; --primary-ink: #0f1a10; --soft: #1f3322; --danger: #ff8a80; --danger-soft: #4a1f1c; --warn-soft: #3d2f12; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+  header img { width: 52px; height: 52px; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 6px; display: flex; gap: 10px; align-items: center; }
+  .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); font-size: .9rem; flex: none; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0; }
+  .muted { color: var(--muted); } .small { font-size: .9rem; }
+  textarea, input { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  textarea { min-height: 170px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
+  textarea:focus, input:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+  label { display: block; font-weight: 600; margin: 10px 0 6px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 14px 22px; background: var(--primary); color: var(--primary-ink); cursor: pointer; width: 100%; font-size: 1.05rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  .check { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: .92rem; }
+  .ok { background: var(--soft); } .bad { background: var(--danger-soft); color: var(--danger); } .warn { background: var(--warn-soft); }
+  .check ul { margin: 4px 0 0; padding-left: 20px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 6px; font-size: .88em; word-break: break-all; }
+  a { color: var(--primary); }
+  #progress { margin-top: 12px; }
+  .done h2 { color: var(--primary); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="setup-icon.svg" alt="">
+    <div><h1>FlyStock setup</h1><div class="muted">Get FlyStock ready for your lab, with no file editing</div></div>
+  </header>
+  <p class="muted small">This page is part of the <a href="../INSTALL-GUIDE.md" id="guide-link">step-by-step installation guide</a>.
+    Do Parts 1–4 of the guide first (create your free Firebase project), then come back here.
+    <b>Everything happens in your browser:</b> nothing you type on this page is sent anywhere.</p>
+
+  <div class="card">
+    <h2><span class="num">1</span>Paste your Firebase settings</h2>
+    <p class="small muted">In the Firebase console: <b>⚙️ Project settings → Your apps → FlyStock → SDK setup and configuration → Config</b>.
+      Copy the whole block that starts with <code>const firebaseConfig = {</code> and paste it here.</p>
+    <textarea id="config" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "AIza…",
+  authDomain: "your-project.firebaseapp.com",
+  projectId: "your-project",
+  storageBucket: "your-project.firebasestorage.app",
+  messagingSenderId: "1234567890",
+  appId: "1:1234567890:web:abc123"
+};'></textarea>
+    <div id="config-check"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>Who is the lab admin?</h2>
+    <p class="small muted">The <b>Google account e-mail</b> the PI or lab manager will sign in with. That account becomes the first admin.
+      You can add more admins later inside the app. Several e-mails can be separated with commas.</p>
+    <input id="admins" type="email" multiple placeholder="pi@university.edu" autocomplete="email">
+    <div id="admins-check"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span>Your time zone</h2>
+    <p class="small muted">Used for the daily reminders and the weekly backup. We filled in your computer's time zone; usually you don't need to change it.</p>
+    <input id="tz" list="tz-list" autocomplete="off">
+    <datalist id="tz-list"></datalist>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span>Download your FlyStock</h2>
+    <p class="small muted">You get a ZIP file with the latest FlyStock, already set up for your project.</p>
+    <button id="go" disabled>Download my FlyStock</button>
+    <div id="progress" class="small muted"></div>
+  </div>
+
+  <div class="card done" id="next" hidden>
+    <h2>✓ Done! Next steps</h2>
+    <ol>
+      <li><b>Unzip</b> the file you just downloaded. You get a folder called <code>flystock</code>
+        (Windows: right-click → <i>Extract All</i>; Mac: double-click; Linux: right-click → <i>Extract Here</i>).</li>
+      <li>Continue with <b>Part 6 – Publish FlyStock</b> in the <a href="../INSTALL-GUIDE.md#part-6--publish-flystock" id="guide-link-2">installation guide</a>.</li>
+    </ol>
+    <p class="small muted"><b>Updating FlyStock later:</b> come back to this page and click <b>Download my FlyStock</b> again; this computer
+      remembers what you entered. Then publish it the same way (Part 6). Your stocks are never affected by an update.</p>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(() => {
+  // Which GitHub repository to take FlyStock from: the one hosting this page (works for forks too)
+  const DEFAULT_REPO = 'guiolive-spot/flystock-app';
+  const repo = (() => {
+    const m = location.hostname.match(/^([\w-]+)\.github\.io$/);
+    const seg = location.pathname.split('/').filter(Boolean)[0];
+    return m && seg ? `${m[1]}/${seg}` : DEFAULT_REPO;
+  })();
+  const BRANCH = 'main';
+  const guideUrl = `https://github.com/${repo}/blob/${BRANCH}/docs/INSTALL-GUIDE.md`;
+  document.getElementById('guide-link').href = guideUrl;
+  document.getElementById('guide-link-2').href = guideUrl + '#part-6--publish-flystock';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---- time zone
+  const myTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
+  $('tz').value = myTz;
+  try { $('tz-list').innerHTML = Intl.supportedValuesOf('timeZone').map((z) => `<option value="${esc(z)}">`).join(''); } catch { /* old browser */ }
+
+  // ---- parse the pasted firebaseConfig block
+  function parseConfig(text) {
+    const out = {};
+    const re = /["']?(\w+)["']?\s*:\s*["']([^"']*)["']/g;
+    let m;
+    while ((m = re.exec(text))) out[m[1]] = m[2].trim();
+    return out;
+  }
+  const REQUIRED = ['apiKey', 'authDomain', 'projectId', 'appId'];
+  let cfg = null, admins = [];
+
+  function checkConfig() {
+    const text = $('config').value;
+    const box = $('config-check');
+    if (!text.trim()) { box.innerHTML = ''; cfg = null; return; }
+    const c = parseConfig(text);
+    const missing = REQUIRED.filter((k) => !c[k]);
+    if (missing.length) {
+      cfg = null;
+      box.innerHTML = `<div class="check bad">That doesn't look complete: missing <b>${missing.join(', ')}</b>. Copy the whole block, from
+        <code>const firebaseConfig = {</code> to <code>};</code>.</div>`;
+      return;
+    }
+    if (!/^AIza/.test(c.apiKey)) {
+      box.innerHTML = '<div class="check warn">The apiKey usually starts with “AIza”. Please double-check you copied the right block.</div>';
+    }
+    cfg = c;
+    box.innerHTML = (box.innerHTML.includes('warn') ? box.innerHTML : '') + `<div class="check ok">✓ Found your Firebase project <b>${esc(c.projectId)}</b>.
+      Your app will be at <b>https://${esc(c.projectId)}.web.app</b></div>`;
+  }
+
+  function checkAdmins() {
+    const list = $('admins').value.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const bad = list.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    const box = $('admins-check');
+    admins = bad.length ? [] : list;
+    box.innerHTML = !list.length ? '' : bad.length
+      ? `<div class="check bad">Not a valid e-mail: <b>${esc(bad.join(', '))}</b></div>`
+      : `<div class="check ok">✓ First admin${list.length > 1 ? 's' : ''}: ${list.map(esc).join(', ')}</div>`;
+  }
+
+  function update() { checkConfig(); checkAdmins(); $('go').disabled = !(cfg && admins.length); }
+  ['config', 'admins'].forEach((id) => $(id).addEventListener('input', update));
+
+  // Remember the answers on this computer only (makes updates one click). Nothing is sent anywhere.
+  const KEY = 'flystock-setup';
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) { $('config').value = saved.config || ''; $('admins').value = saved.admins || ''; if (saved.tz) $('tz').value = saved.tz; update(); }
+  } catch { /* storage blocked: start empty */ }
+  const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ config: $('config').value, admins: $('admins').value, tz: $('tz').value })); } catch { /* */ } };
+
+  // ---- personalise the project files
+  const q = (s) => JSON.stringify(s);
+  function personalise(path, text, tz) {
+    const need = (cond, what) => { if (!cond) throw new Error(`Could not find ${what} in ${path}. Please report this on GitHub.`); };
+    if (path === 'public/config.js') {
+      const block = `  firebase: {
+    apiKey: ${q(cfg.apiKey)},
+    authDomain: ${q(cfg.authDomain)},
+    projectId: ${q(cfg.projectId)},
+    storageBucket: ${q(cfg.storageBucket || `${cfg.projectId}.firebasestorage.app`)},
+    messagingSenderId: ${q(cfg.messagingSenderId || '')},
+    appId: ${q(cfg.appId)}
+  },`;
+      const re = /  firebase: \{[\s\S]*?\n  \},/;
+      need(re.test(text), 'the firebase settings');
+      return text.replace(re, block);
+    }
+    if (path === 'firestore.rules') {
+      const a = "return ['YOUR_ADMIN_EMAIL@example.com'];";
+      need(text.includes(a), 'the admin e-mail line');
+      return text.replace(a, `return [${admins.map((e) => `'${e.replace(/'/g, '')}'`).join(', ')}];`);
+    }
+    if (path === '.firebaserc') return JSON.stringify({ projects: { default: cfg.projectId } }, null, 2) + '\n';
+    if (path === 'backup/FlyStockBackup.gs') {
+      const a = "const PROJECT_ID = 'YOUR-FIREBASE-PROJECT-ID';";
+      need(text.includes(a), 'PROJECT_ID');
+      return text.replace(a, `const PROJECT_ID = '${cfg.projectId}';`);
+    }
+    if (path === 'backup/appsscript.json') return text.replace(/"timeZone":\s*"[^"]*"/, `"timeZone": ${q(tz)}`);
+    if (path === 'functions/index.js') return text.replace(/timeZone: '[^']*'/, `timeZone: '${tz.replace(/'/g, '')}'`);
+    return text;
+  }
+  const TEXT = /\.(js|json|rules|gs|md|html|css|webmanifest|svg|txt)$|(^|\/)(\.firebaserc|\.gitignore|LICENSE)$/;
+
+  $('go').addEventListener('click', async () => {
+    update();
+    if (!cfg || !admins.length) return;
+    const tz = $('tz').value.trim() || myTz;
+    remember();
+    const btn = $('go'), prog = $('progress');
+    btn.disabled = true;
+    try {
+      if (!window.JSZip) throw new Error('The ZIP tool could not load. Check your internet connection and reload the page.');
+      prog.textContent = 'Getting the latest FlyStock from GitHub…';
+      const tree = await fetch(`https://api.github.com/repos/${repo}/git/trees/${BRANCH}?recursive=1`).then((r) => {
+        if (!r.ok) throw new Error(`GitHub answered ${r.status}. Please try again in a few minutes.`);
+        return r.json();
+      });
+      // everything except the documentation (screenshots, this page)
+      const files = tree.tree.filter((f) => f.type === 'blob' && !f.path.startsWith('docs/') && !f.path.startsWith('.github/'));
+      const zip = new JSZip();
+      let n = 0;
+      for (const f of files) {
+        const url = `https://raw.githubusercontent.com/${repo}/${BRANCH}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Could not download ${f.path} (${res.status}). Please try again.`);
+        if (TEXT.test(f.path)) zip.file(f.path, personalise(f.path, await res.text(), tz));
+        else zip.file(f.path, await res.arrayBuffer());
+        prog.textContent = `Preparing your files… ${++n} of ${files.length}`;
+      }
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'flystock.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      prog.innerHTML = `✓ <b>flystock.zip</b> downloaded (${files.length} files) for project <b>${esc(cfg.projectId)}</b>.`;
+      $('next').hidden = false;
+      $('next').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      prog.innerHTML = `<div class="check bad">${esc(e.message || e)}</div>`;
+    }
+    btn.disabled = false;
+  });
+})();
+</script>
+</body>
+</html>
