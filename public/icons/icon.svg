@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#2f6b3a"/>
+  <!-- vial -->
+  <rect x="176" y="96" width="160" height="320" rx="28" fill="#eef4ea"/>
+  <rect x="176" y="316" width="160" height="100" rx="0" fill="#d9a441"/>
+  <rect x="176" y="388" width="160" height="28" rx="14" fill="#d9a441"/>
+  <rect x="160" y="80" width="192" height="44" rx="14" fill="#f3e2b8"/>
+  <!-- fly -->
+  <ellipse cx="226" cy="214" rx="38" ry="22" fill="#cfe3f5" opacity=".9" transform="rotate(-30 226 214)"/>
+  <ellipse cx="286" cy="214" rx="38" ry="22" fill="#cfe3f5" opacity=".9" transform="rotate(30 286 214)"/>
+  <ellipse cx="256" cy="236" rx="22" ry="40" fill="#3d2a1e"/>
+  <circle cx="256" cy="188" r="16" fill="#3d2a1e"/>
+  <circle cx="246" cy="182" r="7" fill="#c0392b"/>
+  <circle cx="266" cy="182" r="7" fill="#c0392b"/>
+</svg>

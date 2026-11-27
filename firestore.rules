@@ -1,0 +1,81 @@
+rules_version = '2';
+
+// FlyStock security rules
+// Roles (stored in users/{uid}.role):
+//   admin    - full access, manages users and settings, can delete stocks
+//   user     - regular lab member: read everything, create/edit/flip/copy stocks
+//   pending  - signed in but not yet approved by an admin: no access to data
+//   disabled - access revoked
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // >>> EDIT THIS: the Google account(s) that become admin on first sign-in. <<<
+    function bootstrapAdmins() {
+      return ['YOUR_ADMIN_EMAIL@example.com'];
+    }
+
+    function signedIn() { return request.auth != null; }
+    function myUserPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function myRole() {
+      return exists(myUserPath()) ? get(myUserPath()).data.role : 'none';
+    }
+    function isAdmin() { return signedIn() && myRole() == 'admin'; }
+    function isMember() { return signedIn() && myRole() in ['admin', 'user']; }
+    function isBootstrapAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in bootstrapAdmins();
+    }
+
+    match /users/{uid} {
+      allow read: if isMember() || (signedIn() && request.auth.uid == uid);
+      // A user can only create their own profile, as 'pending' (or 'admin' for bootstrap admins)
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && (request.resource.data.role == 'pending'
+            || (request.resource.data.role == 'admin' && isBootstrapAdmin()));
+      // Users may edit their own preferences but never their role or email
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email']));
+      allow delete: if isAdmin();
+    }
+
+    match /stocks/{stockId} {
+      allow read: if isMember();
+      // Deleting = marking as 'deleted' (a tombstone, so every device learns about it): admins only
+      allow create: if isMember() && request.resource.data.status != 'deleted';
+      allow update: if isMember()
+        && (request.resource.data.status != 'deleted' || isAdmin())
+        && (resource.data.status != 'deleted' || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Activity log: members append, nobody rewrites history (admins may clean up)
+    match /events/{eventId} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.by == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Spreadsheet import history (admins only)
+    match /imports/{importId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Stock code counter
+    match /counters/{counterId} {
+      allow read, write: if isMember();
+    }
+
+    match /settings/{docId} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // Used only by the optional "Trigger Email" extension, written by Cloud Functions
+    match /mail/{mailId} {
+      allow read, write: if false;
+    }
+  }
+}
