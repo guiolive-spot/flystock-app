@@ -301,6 +301,10 @@ Download the latest version, keep your own `public/config.js`, `firestore.rules`
 and `backup/FlyStockBackup.gs` settings, then run `firebase deploy --only hosting,firestore`. Your stocks are never
 touched by a deploy.
 
+After deploying, people get the new version the next time they open FlyStock; it reloads itself once. The version
+number is shown under your name in the sidebar and on the **Me** page. If a device still shows an old version, clear
+the site's stored data in the browser (site settings → *Clear data*). Stocks are not affected; you just sign in again.
+
 When updating **to the version with roles** (User / Viewer, copy requests):
 - Existing lab members keep the role **User**, which now has the new limits: on lab stocks only notes and copies.
 - The viewers' catalog is built automatically the first time an admin opens the app afterwards.

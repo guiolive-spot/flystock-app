@@ -1,7 +1,7 @@
 import { state, updateMyPrefs, addPushToken, myDueStocks, ROLES, isViewer } from '../data.js';
 import { esc, icons, options, toast, showError, fmtDate } from '../ui.js';
 import { enablePush, config } from '../firebase.js';
-import { logout, swRegistration } from '../app.js';
+import { logout, swRegistration, APP_VERSION } from '../app.js';
 
 export function renderProfile(el) {
   const p = state.profile;
@@ -10,6 +10,7 @@ export function renderProfile(el) {
   el.innerHTML = `
     <div class="page-head"><div class="grow"><h1>My profile</h1></div>
       <button class="btn" id="logout">${icons.logout}Sign out</button></div>
+    <p class="small muted" style="margin:-8px 0 12px">FlyStock version ${APP_VERSION}</p>
     <div class="card" style="display:flex;gap:12px;align-items:center">
       ${p.photoURL ? `<img class="avatar" style="width:56px;height:56px" src="${esc(p.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}
       <div><b>${esc(p.name)}</b><div class="muted small">${esc(p.email)}</div>

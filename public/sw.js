@@ -1,5 +1,5 @@
 /* FlyStock service worker: offline app shell + background push notifications */
-const CACHE = 'flystock-v5';
+const CACHE = 'flystock-v6';
 const SHELL = [
   './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png',
@@ -25,8 +25,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/__/')) return; // Firebase reserved URLs
+  // Always check the server for a newer file (bypassing the browser's own cache); page loads need a plain URL fetch
+  const fresh = e.request.mode === 'navigate'
+    ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(new Request(e.request, { cache: 'no-cache' }));
   e.respondWith(
-    fetch(e.request)
+    fresh
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));

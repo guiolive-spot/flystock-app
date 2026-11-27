@@ -18,8 +18,22 @@ import { renderRequests } from './views/requests.js';
 const app = document.getElementById('app');
 export let swRegistration = null;
 
+// Shown in the profile page and sidebar, so you can tell which version a device is running
+export const APP_VERSION = '2026.11.27';
+
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then((r) => { swRegistration = r; }).catch((e) => console.warn('SW', e));
+  // updateViaCache 'none': always ask the server for a newer sw.js
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+    swRegistration = r;
+    r.update().catch(() => {});
+  }).catch((e) => console.warn('SW', e));
+  // When a new version of the app takes over, reload once so the new code is used straight away
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: nothing old to replace
+    try { if (sessionStorage.getItem('flystock-reloaded')) return; sessionStorage.setItem('flystock-reloaded', '1'); } catch { /* */ }
+    location.reload();
+  });
 }
 
 // ------------------------------------------------------------------ routes
@@ -122,7 +136,7 @@ function renderLayout() {
         <a class="me" href="#/me" style="text-decoration:none;color:inherit">
           ${p.photoURL ? `<img class="avatar" src="${esc(p.photoURL)}" alt="" referrerpolicy="no-referrer">` : '<span class="avatar"></span>'}
           <div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
-          <div class="small muted">${esc(ROLES[p.role] || p.role)}</div></div>
+          <div class="small muted">${esc(ROLES[p.role] || p.role)}</div><div class="small muted" style="opacity:.7">v${APP_VERSION}</div></div>
         </a>
       </aside>
       <div>
