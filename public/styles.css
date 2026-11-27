@@ -83,7 +83,7 @@ main { padding: 24px; max-width: 1150px; width: 100%; }
   .topbar .brand img { width: 28px; height: 28px; }
   .topbar .spacer { flex: 1; }
   .bottomnav {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
     background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom);
   }
   .bottomnav a {
@@ -271,3 +271,9 @@ h2 svg, h3 svg { width: 20px; height: 20px; vertical-align: -4px; }
 
 /* the location filter stays visible on phones (handy when standing at the incubator) */
 @media (max-width: 760px) { .filters input.locfilter { flex: 1 1 100%; order: 3; } }
+
+/* roles & requests */
+.catalog-row { cursor: pointer; }
+.catalog-row .main { cursor: pointer; }
+.roles-help { margin: 0 0 12px; padding-left: 18px; }
+.roles-help li { margin: 2px 0; }

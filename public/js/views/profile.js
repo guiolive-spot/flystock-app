@@ -1,4 +1,4 @@
-import { state, updateMyPrefs, addPushToken, myDueStocks } from '../data.js';
+import { state, updateMyPrefs, addPushToken, myDueStocks, ROLES, isViewer } from '../data.js';
 import { esc, icons, options, toast, showError, fmtDate } from '../ui.js';
 import { enablePush, config } from '../firebase.js';
 import { logout, swRegistration } from '../app.js';
@@ -13,11 +13,13 @@ export function renderProfile(el) {
     <div class="card" style="display:flex;gap:12px;align-items:center">
       ${p.photoURL ? `<img class="avatar" style="width:56px;height:56px" src="${esc(p.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}
       <div><b>${esc(p.name)}</b><div class="muted small">${esc(p.email)}</div>
-      <span class="badge ${p.role === 'admin' ? 'ok' : 'info'}">${p.role === 'admin' ? 'Administrator' : 'Lab member'}</span>
-      <span class="small muted">· responsible for ${mine.length} living stock(s) · member since ${fmtDate(p.createdAt)}</span></div>
+      <span class="badge ${p.role === 'admin' ? 'ok' : 'info'}">${esc(ROLES[p.role] || p.role)}</span>
+      <span class="small muted">${isViewer() ? '' : `· responsible for ${mine.length} living stock(s) `}· member since ${fmtDate(p.createdAt)}</span></div>
     </div>
+    ${isViewer() ? `<div class="card small muted">As a viewer you can browse the lab's genotype catalog and request copies.
+      If you need more access, ask the lab's PI or stock manager.</div>` : ''}
 
-    <form class="card" id="prefs">
+    <form class="card" id="prefs" ${isViewer() ? 'hidden' : ''}>
       <h3>${icons.bell} Flip reminders</h3>
       <div class="form-grid">
         <label class="field"><span>Remind me about</span>

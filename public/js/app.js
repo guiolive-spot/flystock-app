@@ -1,6 +1,6 @@
 // App shell: authentication gate, layout, router, reminders
 import { configured, auth, onAuthStateChanged, googleSignIn, signOut, getRedirectResult } from './firebase.js';
-import { state, startData, stopData, watchProfile, touchLogin, subscribe, isAdmin, myDueStocks, loadArchived, archivedAreLoaded } from './data.js';
+import { state, startData, startViewerData, stopData, watchProfile, touchLogin, subscribe, isAdmin, isViewer, myDueStocks, loadArchived, archivedAreLoaded, ROLES } from './data.js';
 import { esc, icons, showError, toast } from './ui.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderStocks } from './views/stocks.js';
@@ -12,6 +12,8 @@ import { renderAdmin } from './views/admin.js';
 import { renderImport } from './views/import.js';
 import { renderProfile } from './views/profile.js';
 import { renderLabels } from './views/labels.js';
+import { renderCatalog } from './views/catalog.js';
+import { renderRequests } from './views/requests.js';
 
 const app = document.getElementById('app');
 export let swRegistration = null;
@@ -31,6 +33,7 @@ const routes = [
   [/^\/activity$/, renderActivity],
   [/^\/admin$/, renderAdmin, true],
   [/^\/import$/, renderImport, true],
+  [/^\/requests$/, renderRequests, true],
   [/^\/me$/, renderProfile],
   [/^\/labels$/, renderLabels],
   // QR codes on labels point to #/c/<CODE>
@@ -43,13 +46,21 @@ const routes = [
   }],
 ];
 
+// Viewers only see the genotype catalog and their own copy requests
+const viewerRoutes = [
+  [/^\/$/, renderCatalog],
+  [/^\/requests$/, renderRequests],
+  [/^\/me$/, renderProfile],
+];
+const APP_ROLES = ['admin', 'user', 'viewer'];
+
 let cleanup = null;
 function currentPath() { return (location.hash.replace(/^#/, '').split('?')[0]) || '/'; }
 export function queryParams() { return new URLSearchParams(location.hash.split('?')[1] || ''); }
 export function navigate(path) { location.hash = path; }
 
 function route() {
-  if (!state.profile || !['admin', 'user'].includes(state.profile.role)) return;
+  if (!state.profile || !APP_ROLES.includes(state.profile.role)) return;
   if (!document.querySelector('main')) renderLayout();
   const path = currentPath();
   // Fresh <main> per page so event listeners from the previous page never pile up
@@ -59,11 +70,11 @@ function route() {
   if (typeof cleanup === 'function') { try { cleanup(); } catch { /* */ } }
   cleanup = null;
   updateNav(path);
-  for (const [re, fn, adminOnly] of routes) {
+  for (const [re, fn, adminOnly] of (isViewer() ? viewerRoutes : routes)) {
     const m = path.match(re);
     if (m) {
       if (adminOnly && !isAdmin()) { main.innerHTML = '<div class="empty">Admins only.</div>'; return; }
-      if (!state.loaded) { main.innerHTML = '<div class="empty">Loading stocks…</div>'; return; }
+      if (!state.loaded) { main.innerHTML = `<div class="empty">Loading ${isViewer() ? 'catalog' : 'stocks'}…</div>`; return; }
       try { cleanup = fn(main, ...m.slice(1)); } catch (e) { showError(e); }
       window.scrollTo(0, 0);
       return;
@@ -85,15 +96,24 @@ const NAV = [
   ['/stocks', 'Stocks', 'vial'],
   ['/nursery', 'Nursery', 'nursery'],
   ['/activity', 'Activity', 'activity'],
+  ['/requests', 'Requests', 'inbox', true],
   ['/admin', 'Admin', 'settings', true],
   ['/import', 'Import', 'upload', true, true],
+];
+const VIEWER_NAV = [
+  ['/', 'Catalog', 'vial'],
+  ['/requests', 'My requests', 'inbox'],
+  ['/me', 'Me', 'admin'],
 ];
 
 function renderLayout() {
   const p = state.profile;
-  const navLinks = (mobile) => NAV.filter(([, , , a, sideOnly]) => (!a || isAdmin()) && !(mobile && sideOnly)).map(([href, label, icon]) =>
+  const nav = isViewer() ? VIEWER_NAV : NAV;
+  const navLinks = (mobile) => nav.filter(([href, , , a, sideOnly]) => (!a || isAdmin()) && !(mobile && sideOnly)
+    // the phone's bottom bar has room for 5 items: admins reach Requests from the Admin page there
+    && !(mobile && href === '/requests' && isAdmin())).map(([href, label, icon]) =>
     `<a href="#${href}" data-path="${href}">${icons[icon]}<span>${label}</span><span class="badge count" data-badge="${href}" hidden></span></a>`).join('')
-    + (mobile && !isAdmin() ? `<a href="#/me" data-path="/me">${icons.admin}<span>Me</span></a>` : '');
+    + (mobile && !isAdmin() && !isViewer() ? `<a href="#/me" data-path="/me">${icons.admin}<span>Me</span></a>` : '');
   app.innerHTML = `
     <div class="layout">
       <aside class="sidebar">
@@ -102,7 +122,7 @@ function renderLayout() {
         <a class="me" href="#/me" style="text-decoration:none;color:inherit">
           ${p.photoURL ? `<img class="avatar" src="${esc(p.photoURL)}" alt="" referrerpolicy="no-referrer">` : '<span class="avatar"></span>'}
           <div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
-          <div class="small muted">${p.role === 'admin' ? 'Administrator' : 'Lab member'}</div></div>
+          <div class="small muted">${esc(ROLES[p.role] || p.role)}</div></div>
         </a>
       </aside>
       <div>
@@ -125,11 +145,15 @@ function updateNav(path) {
 }
 
 function updateBadges() {
+  if (isViewer()) { document.querySelectorAll('[data-labname]').forEach((e) => { e.textContent = state.settings.labName; }); return; }
   const due = myDueStocks().length;
   const nursery = state.stocks.filter((s) => s.status === 'nursery').length;
   const pending = state.users.filter((u) => u.role === 'pending').length;
   const set = (key, n) => document.querySelectorAll(`[data-badge="${key}"]`).forEach((b) => { b.hidden = !n; b.textContent = n; });
-  set('/', due); set('/nursery', nursery); set('/admin', isAdmin() ? pending : 0);
+  set('/', due); set('/nursery', nursery);
+  set('/requests', isAdmin() ? state.pendingRequests : 0);
+  // on phones the Requests item is reached via Admin, so count both there
+  set('/admin', isAdmin() ? pending + (window.innerWidth <= 760 ? state.pendingRequests : 0) : 0);
   document.querySelectorAll('[data-labname]').forEach((e) => { e.textContent = state.settings.labName; });
   if ('setAppBadge' in navigator) { (due ? navigator.setAppBadge(due) : navigator.clearAppBadge()).catch(() => {}); }
 }
@@ -202,16 +226,17 @@ if (!configured) {
       if (err) { renderLogin(`Could not load your profile: ${err.message}`); return; }
       const prevRole = state.profile?.role;
       state.profile = profile;
-      if (!['admin', 'user'].includes(profile.role)) { stopData(); state.loaded = false; renderWaiting(profile); return; }
+      if (!APP_ROLES.includes(profile.role)) { stopData(); state.loaded = false; renderWaiting(profile); return; }
       if (first) { first = false; touchLogin(user); }
       if (prevRole !== profile.role || !document.querySelector('main')) {
-        if (prevRole && prevRole !== profile.role) toast(`Your role is now: ${profile.role}`);
+        if (prevRole && prevRole !== profile.role) toast(`Your role is now: ${ROLES[profile.role] || profile.role}`);
+        state.loaded = false;
         renderLayout();
-        startData();
+        if (profile.role === 'viewer') startViewerData(); else startData();
         unsubBadges?.();
         unsubBadges = subscribe(() => {
           updateBadges();
-          if (state.loaded && !reminded) { reminded = true; dailyLocalReminder(); route(); }
+          if (state.loaded && !reminded) { reminded = true; if (!isViewer()) dailyLocalReminder(); route(); }
         });
         route();
       }

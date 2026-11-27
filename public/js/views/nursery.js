@@ -1,4 +1,4 @@
-import { state, HEALTH, returnFromNursery } from '../data.js';
+import { state, HEALTH, returnFromNursery, can } from '../data.js';
 import { esc, icons, fmtDate, relDays, toDate, toast, showError } from '../ui.js';
 import { live } from '../app.js';
 import { stockRow, bindQuickFlip } from './stocks.js';
@@ -17,7 +17,7 @@ export function renderNursery(el) {
           <div class="small" style="padding:4px 12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             <span>🩺 <b>${esc(HEALTH[s.nursery?.reason] || s.nursery?.reason || '?')}</b>${s.nursery?.note ? ' – ' + esc(s.nursery.note) : ''}</span>
             <span class="muted">since ${fmtDate(s.nursery?.since)} (${relDays(s.nursery?.since)}) by ${esc(s.nursery?.by || '?')}</span>
-            <button class="btn sm nursery" data-return="${s.id}" style="margin-left:auto">${icons.nursery}Recovered – return</button>
+            ${can('nursery', s) ? `<button class="btn sm nursery" data-return="${s.id}" style="margin-left:auto">${icons.nursery}Recovered – return</button>` : ''}
           </div>
         </div>`).join('') : '<div class="card empty">The nursery is empty 🌱 — all stocks are healthy.</div>'}
       </div>`;

@@ -1,4 +1,4 @@
-import { state, dueStatus, myDueStocks, isAdmin } from '../data.js';
+import { state, dueStatus, myDueStocks, isAdmin, can } from '../data.js';
 import { esc, icons, fmtDate, toDate } from '../ui.js';
 import { live } from '../app.js';
 import { stockRow, bindQuickFlip, flipDialog } from './stocks.js';
@@ -16,6 +16,7 @@ export function renderDashboard(el) {
     const pending = isAdmin() ? state.users.filter((u) => u.role === 'pending') : [];
     const sortDue = (a, b) => (toDate(a.nextFlipDue)?.getTime() || 0) - (toDate(b.nextFlipDue)?.getTime() || 0);
     const urgent = [...overdue, ...today].sort(sortDue);
+    const flippable = urgent.filter((s) => can('flip', s));
     const longNursery = nursery.filter((s) => s.nursery?.since && (Date.now() - toDate(s.nursery.since)) > 21 * 86400000);
 
     el.innerHTML = `
@@ -43,7 +44,7 @@ export function renderDashboard(el) {
       </div>
 
       <h2 style="display:flex;align-items:center;gap:8px">${icons.flip} To flip now
-        ${urgent.length > 1 ? `<button class="btn sm" id="flipall" style="margin-left:auto">Flip all ${urgent.length}…</button>` : ''}</h2>
+        ${flippable.length > 1 ? `<button class="btn sm" id="flipall" style="margin-left:auto">Flip all ${flippable.length}…</button>` : ''}</h2>
       <div class="list" id="urgent">${urgent.length ? urgent.map((s) => stockRow(s)).join('') : '<div class="card empty">🎉 Nothing to flip today.</div>'}</div>
 
       ${soon.length ? `<h2>Coming up (next ${state.settings.dueSoonDays} days)</h2>
@@ -55,7 +56,7 @@ export function renderDashboard(el) {
       ${notificationHint()}
     `;
     el.querySelector('#scope').onchange = (e) => { scope = e.target.value; draw(); };
-    el.querySelector('#flipall')?.addEventListener('click', () => flipDialog(urgent));
+    el.querySelector('#flipall')?.addEventListener('click', () => flipDialog(flippable));
   };
 
   bindQuickFlip(el);

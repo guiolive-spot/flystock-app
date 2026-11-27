@@ -1,4 +1,4 @@
-import { state, dueStatus, DUE_LABEL, DUE_CLASS, STATUS, KINDS, HEALTH, flipStocks, activeUsers, locationsInUse, isAdmin, archiveStock, loadArchived, archivedAreLoaded } from '../data.js';
+import { state, dueStatus, DUE_LABEL, DUE_CLASS, STATUS, KINDS, HEALTH, flipStocks, activeUsers, locationsInUse, isAdmin, archiveStock, loadArchived, archivedAreLoaded, can } from '../data.js';
 import { esc, fmtDate, relDays, icons, options, toast, showError, downloadFile, toCSV, toDate, modal, isoDay, parseDay } from '../ui.js';
 import { live, queryParams, navigate } from '../app.js';
 
@@ -23,7 +23,7 @@ export function stockRow(s, { selectable = false, selected = false, showFlip = t
         </div>
       </a>
       <div class="actions">
-        ${showFlip && s.status !== 'archived' ? `<button class="btn sm" data-flip="${s.id}" title="Mark as flipped today">${icons.flip}<span class="hide-sm">Flip</span></button>` : ''}
+        ${showFlip && s.status !== 'archived' && can('flip', s) ? `<button class="btn sm" data-flip="${s.id}" title="Mark as flipped today">${icons.flip}<span class="hide-sm">Flip</span></button>` : ''}
       </div>
     </div>`;
 }
@@ -200,7 +200,12 @@ export function renderStocks(el) {
     const action = e.target.closest('[data-bulk]')?.dataset.bulk;
     const stocks = [...selected].map((id) => state.stocksById.get(id)).filter(Boolean);
     try {
-      if (action === 'flip') { if (await flipDialog(stocks)) { selected.clear(); draw(); } }
+      if (action === 'flip') {
+        const allowed = stocks.filter((x) => can('flip', x));
+        if (!allowed.length) { toast('You can only flip your own personal stocks.', 'error'); return; }
+        if (allowed.length < stocks.length) toast(`${stocks.length - allowed.length} lab stock(s) skipped – you can only flip your own personal stocks.`);
+        if (await flipDialog(allowed)) { selected.clear(); draw(); }
+      }
       if (action === 'labels') { sessionStorage.setItem('flystock-labels', JSON.stringify([...selected])); navigate('/labels'); }
       if (action === 'archive') {
         for (const s of stocks) await archiveStock(s, true, 'bulk archive');

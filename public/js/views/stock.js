@@ -1,5 +1,5 @@
 import {
-  state, dueStatus, DUE_LABEL, DUE_CLASS, STATUS, KINDS, HEALTH, watchStockEvents, childrenOf, isAdmin,
+  state, dueStatus, DUE_LABEL, DUE_CLASS, STATUS, KINDS, HEALTH, watchStockEvents, childrenOf, isAdmin, can,
   moveStock, sendToNursery, returnFromNursery, archiveStock, deleteStock, addNote, setHealth, effectiveInterval,
   locationsInUse, createStock, activeUsers, intervalFor, fetchStock,
 } from '../data.js';
@@ -64,7 +64,7 @@ export function renderStock(el, id) {
       <div class="page-head no-print">
         <a class="btn icon" href="#/stocks" aria-label="Back">${icons.back}</a>
         <div class="grow"></div>
-        <a class="btn" href="#/edit/${s.id}">${icons.edit}Edit</a>
+        ${can('edit', s) ? `<a class="btn" href="#/edit/${s.id}">${icons.edit}Edit</a>` : ''}
       </div>
       <div class="card">
         <div class="detail-head">
@@ -84,20 +84,23 @@ export function renderStock(el, id) {
         </div>
         ${s.status !== 'archived' ? `
         <div class="btn-row" style="margin-top:16px">
-          <button class="btn primary" data-act="flip">${icons.flip}Flip</button>
-          <button class="btn" data-act="move">${icons.move}Move</button>
-          <button class="btn" data-act="copy">${icons.copy}Make a copy</button>
-          ${s.status === 'nursery'
+          ${can('flip', s) ? `<button class="btn primary" data-act="flip">${icons.flip}Flip</button>` : ''}
+          ${can('move', s) ? `<button class="btn" data-act="move">${icons.move}Move</button>` : ''}
+          ${can('copy', s) ? `<button class="btn ${can('flip', s) ? '' : 'primary'}" data-act="copy">${icons.copy}Make a copy</button>` : ''}
+          ${can('nursery', s) ? (s.status === 'nursery'
             ? `<button class="btn nursery" data-act="return">${icons.nursery}Return from nursery</button>`
-            : `<button class="btn nursery" data-act="nursery">${icons.nursery}Send to nursery</button>`}
-          <button class="btn" data-act="health">Report problem</button>
-          <button class="btn" data-act="note">Add note</button>
-          <button class="btn" data-act="label">${icons.print}Label</button>
-          <button class="btn" data-act="archive">${icons.archive}Archive</button>
-        </div>` : `
+            : `<button class="btn nursery" data-act="nursery">${icons.nursery}Send to nursery</button>`) : ''}
+          ${can('health', s) ? '<button class="btn" data-act="health">Report problem</button>' : ''}
+          ${can('note', s) ? '<button class="btn" data-act="note">Add note</button>' : ''}
+          ${can('label', s) ? `<button class="btn" data-act="label">${icons.print}Label</button>` : ''}
+          ${can('archive', s) ? `<button class="btn" data-act="archive">${icons.archive}Archive</button>` : ''}
+        </div>
+        ${!can('flip', s) ? `<p class="small muted" style="margin:10px 0 0">${s.kind === 'personal'
+          ? `This is ${esc(s.ownerName || 'another person')}’s personal stock: you can add notes or make your own copy.`
+          : 'This is a lab stock: you can add notes or make your own copy, which you can then manage fully. Other changes are made by the lab admins.'}</p>` : ''}` : `
         <div class="btn-row" style="margin-top:16px">
-          <button class="btn" data-act="restore">Restore stock</button>
-          ${isAdmin() ? `<button class="btn danger" data-act="delete">${icons.trash}Delete permanently</button>` : ''}
+          ${can('archive', s) ? '<button class="btn" data-act="restore">Restore stock</button>' : ''}
+          ${can('delete', s) ? `<button class="btn danger" data-act="delete">${icons.trash}Delete permanently</button>` : ''}
         </div>`}
       </div>
 
@@ -205,8 +208,9 @@ async function act(action, s) {
       title: `Make a copy of ${s.code}`, submitLabel: 'Create copy',
       body: `<p class="small muted">Creates a new stock with its own code (<b>${esc(s.code)}.${(s.copyCount || 0) + 1}</b>) linked to this one — e.g. a copy for a student's own collection.</p>
       <div class="form-grid">
-        <label class="field"><span>Copy belongs to</span><select name="ownerUid" required>${options([['', '— choose person —'], ...activeUsers().map((u) => [u.id, u.name])], state.authUser.uid)}</select></label>
-        <label class="field"><span>Type</span><select name="kind">${options([['personal', 'Personal / student copy'], ['lab', 'Lab stock (backup)']], 'personal')}</select></label>
+        ${isAdmin() ? `<label class="field"><span>Copy belongs to</span><select name="ownerUid" required>${options([['', '— choose person —'], ...activeUsers().map((u) => [u.id, u.name])], state.authUser.uid)}</select></label>
+        <label class="field"><span>Type</span><select name="kind">${options([['personal', 'Personal / student copy'], ['lab', 'Lab stock (backup)']], 'personal')}</select></label>`
+        : `<p class="small full" style="margin:0">The copy will be <b>your personal stock</b>: you can flip, move, edit and manage it yourself.</p>`}
         <label class="field"><span>Location</span><input name="location" list="locs" value="${esc(s.location)}" required></label>
         <label class="field"><span>Position</span><input name="position"></label>
         <label class="field"><span>Temperature (°C)</span><input type="number" step="0.5" name="temperature" value="${s.temperature ?? ''}"></label>

@@ -1,17 +1,22 @@
-import { state, setUserRole, saveSettings, deleteUser, syncCounter, DEFAULT_SETTINGS, loadArchived } from '../data.js';
+import { state, setUserRole, saveSettings, deleteUser, syncCounter, DEFAULT_SETTINGS, loadArchived, ROLES as ROLE_NAMES, syncCatalog } from '../data.js';
 import { esc, options, toast, showError, fmtDate, confirmDialog, icons, toDate } from '../ui.js';
 import { live } from '../app.js';
 import { exportCSV } from './stocks.js';
 import { downloadBackup, getAutoBackupStatus } from '../backup.js';
 
-const ROLES = [['admin', 'Admin'], ['user', 'Lab member'], ['pending', 'Pending approval'], ['disabled', 'Disabled']];
+const ROLES = Object.entries(ROLE_NAMES);
 
 export function renderAdmin(el) {
   el.innerHTML = `
-    <div class="page-head"><div class="grow"><h1>Administration</h1></div></div>
+    <div class="page-head"><div class="grow"><h1>Administration</h1></div>
+      <a class="btn" href="#/requests">${icons.inbox}Copy requests <span class="badge count" data-badge="/requests" hidden></span></a></div>
     <div class="card"><h3>Users</h3>
-      <p class="small muted">Anyone in the lab can sign in with Google; new accounts stay <b>pending</b> until you approve them here.
-      Admins can manage users and settings and delete stocks. Lab members can add, edit, flip, copy and move stocks.</p>
+      <p class="small muted">Anyone can sign in with Google; new accounts stay <b>pending</b> until you approve them here.</p>
+      <ul class="small muted roles-help">
+        <li><b>Admin</b> (PI / IT / stock manager): everything — all stocks, users, settings, import, backups.</li>
+        <li><b>User</b>: sees all stocks; on lab stocks can only <b>add notes</b> and <b>make a copy</b>. Their copies (and new personal stocks) they manage fully.</li>
+        <li><b>Viewer</b>: sees only the genotype catalog (code, name, genotype, chromosomes, balancers, markers) and can request copies.</li>
+      </ul>
       <div class="table-wrap" id="users"></div></div>
     <div class="card" id="backup-card"><h3>Backups</h3>
       <div id="autobackup" class="small muted">Checking automatic backup…</div>
@@ -27,6 +32,7 @@ export function renderAdmin(el) {
       <div class="btn-row">
         <a class="btn primary" href="#/import">${icons.upload}Import a spreadsheet…</a>
         <button class="btn" id="exportall">${icons.download}Export all stocks (CSV)</button>
+        <button class="btn" id="rebuild-catalog" title="Viewers see a genotype-only copy of the lab stocks. It is kept up to date automatically; use this if it ever looks out of date.">Rebuild viewer catalog</button>
       </div>
     </div>`;
 
@@ -38,7 +44,8 @@ export function renderAdmin(el) {
           <td><div style="display:flex;gap:8px;align-items:center">${u.photoURL ? `<img class="avatar" src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">` : '<span class="avatar"></span>'}
             <div><b>${esc(u.name)}</b>${u.id === state.authUser.uid ? ' <span class="badge">you</span>' : ''}<div class="small muted">${esc(u.email)}</div></div></div></td>
           <td><select data-role="${u.id}" style="min-width:150px">${options(ROLES, u.role)}</select>
-            ${u.role === 'pending' ? `<button class="btn sm primary" data-approve="${u.id}" style="margin-top:4px">Approve</button>` : ''}</td>
+            ${u.role === 'pending' ? `<div class="btn-row" style="margin-top:4px"><button class="btn sm primary" data-approve="${u.id}" data-as="user">Approve as user</button>
+              <button class="btn sm" data-approve="${u.id}" data-as="viewer">as viewer</button></div>` : ''}</td>
           <td class="hide-sm small">${fmtDate(u.lastLogin, true)}</td>
           <td class="hide-sm">${state.stocks.filter((s) => s.ownerUid === u.id && s.status !== 'archived').length}</td>
           <td>${u.id !== state.authUser.uid ? `<button class="btn sm icon danger" data-del="${u.id}" title="Remove user">${icons.trash}</button>` : ''}</td>
@@ -51,10 +58,11 @@ export function renderAdmin(el) {
     catch (err) { showError(err); drawUsers(); }
   });
   el.querySelector('#users').addEventListener('click', async (e) => {
-    const ap = e.target.closest('[data-approve]')?.dataset.approve;
+    const apBtn = e.target.closest('[data-approve]');
+    const ap = apBtn?.dataset.approve;
     const del = e.target.closest('[data-del]')?.dataset.del;
     try {
-      if (ap) { await setUserRole(ap, 'user'); toast('User approved ✓'); }
+      if (ap) { await setUserRole(ap, apBtn.dataset.as); toast(`Approved as ${ROLE_NAMES[apBtn.dataset.as].toLowerCase()} ✓`); }
       if (del) {
         const u = state.users.find((x) => x.id === del);
         if (await confirmDialog('Remove user?', `Remove <b>${esc(u.name)}</b>? They can sign in again but will be pending approval. (To block someone, set the role to “Disabled” instead.)`, 'Remove', 'danger')) {
@@ -82,6 +90,8 @@ export function renderAdmin(el) {
       <label class="field"><span>Nursery location</span><input name="nurseryLocation" value="${esc(s.nurseryLocation)}"></label>
       <label class="field"><span>“Due soon” window (days)</span><input type="number" min="0" name="dueSoonDays" value="${s.dueSoonDays}"></label>
       <label class="field full"><span>Locations (one per line)</span><textarea name="locations">${esc((s.locations || []).join('\n'))}</textarea></label>
+      <label class="field full"><span>Copy requests are e-mailed to</span><input name="requestEmails" value="${esc(s.requestEmails || '')}" placeholder="empty = all admins · or e.g. pi@uni.edu, manager@uni.edu">
+        <small>E-mails are sent by the backup/e-mail script (README, “Copy requests by e-mail”). Requests always appear under <a href="#/requests">Copy requests</a> too.</small></label>
       <label class="field full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="emailNotifications" ${s.emailNotifications ? 'checked' : ''}>
         Allow daily e-mail summaries (requires the “Trigger Email” Firebase extension — see README)</label>
     </div>
@@ -100,6 +110,7 @@ export function renderAdmin(el) {
         dueSoonDays: Number(f.dueSoonDays.value) || 0,
         locations: f.locations.value.split('\n').map((x) => x.trim()).filter(Boolean),
         emailNotifications: f.emailNotifications.checked,
+        requestEmails: f.requestEmails.value.split(/[,;\s]+/).map((x) => x.trim()).filter((x) => x.includes('@')).join(', '),
       });
       // settings doc uses merge, so replace the intervals map fully
       toast('Settings saved ✓');
@@ -132,6 +143,12 @@ export function renderAdmin(el) {
   }).catch(() => { el.querySelector('#autobackup').textContent = ''; });
 
   // ---- import / export
+  el.querySelector('#rebuild-catalog').onclick = async (e) => {
+    e.target.disabled = true;
+    try { const n = await syncCatalog(); toast(n ? `Viewer catalog updated (${n} change${n === 1 ? '' : 's'}) ✓` : 'Viewer catalog is up to date ✓'); }
+    catch (err) { showError(err); }
+    e.target.disabled = false;
+  };
   el.querySelector('#exportall').onclick = () => loadArchived().then(() => exportCSV(state.stocks)).catch(showError);
   return live(drawUsers);
 }

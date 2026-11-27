@@ -1,12 +1,18 @@
-import { state, createStock, updateStock, intervalFor, activeUsers, locationsInUse, KINDS, HEALTH, nextCodePreview } from '../data.js';
+import { state, createStock, updateStock, intervalFor, activeUsers, locationsInUse, KINDS, HEALTH, nextCodePreview, isAdmin, can } from '../data.js';
 import { esc, icons, options, formValues, toast, showError, isoDay, parseDay } from '../ui.js';
 import { navigate } from '../app.js';
 
 export function renderStockForm(el, id) {
   const s = id ? state.stocksById.get(id) : null;
   if (id && !s) { el.innerHTML = '<div class="empty">Stock not found.</div>'; return; }
+  if (s && !can('edit', s)) {
+    el.innerHTML = `<div class="empty">Only the lab admins can edit this stock. You can add notes or make your own copy on the
+      <a href="#/stock/${s.id}">stock page</a>.</div>`;
+    return;
+  }
+  const admin = isAdmin();
   const v = s || {
-    kind: 'lab', temperature: state.settings.defaultTemperature, vials: 2, ownerUid: state.authUser.uid,
+    kind: admin ? 'lab' : 'personal', temperature: state.settings.defaultTemperature, vials: 2, ownerUid: state.authUser.uid,
     flipIntervalDays: intervalFor(state.settings.defaultTemperature), health: 'good',
   };
   const temps = Object.keys(state.settings.intervals || {}).map(Number).sort((a, b) => a - b);
@@ -20,7 +26,8 @@ export function renderStockForm(el, id) {
     <form class="card" id="f" autocomplete="off">
       <div class="form-grid">
         <label class="field"><span>Short name *</span><input name="name" required value="${esc(v.name)}" placeholder="e.g. UAS-GFP, elav-GAL4"></label>
-        <label class="field"><span>Type</span><select name="kind">${options(Object.entries(KINDS), v.kind)}</select></label>
+        ${admin ? `<label class="field"><span>Type</span><select name="kind">${options(Object.entries(KINDS), v.kind)}</select></label>`
+          : '<div class="field"><span class="small"><b>Type</b></span><div class="small" style="padding:9px 0">Your personal stock</div></div>'}
         <label class="field full"><span>Genotype *</span><input name="genotype" required class="mono" value="${esc(v.genotype)}" placeholder="w[1118]; P{UAS-GFP}attP2 / TM6B, Tb"></label>
         <label class="field"><span>Source</span><input name="source" list="sources" value="${esc(v.source)}" placeholder="BDSC, VDRC, Kyoto, gift from…, made in lab"></label>
         <label class="field"><span>Source stock #</span><input name="sourceId" value="${esc(v.sourceId)}" placeholder="e.g. 458"></label>
@@ -39,8 +46,8 @@ export function renderStockForm(el, id) {
         <label class="field"><span>Flip every (days)</span><input type="number" min="1" max="365" name="flipIntervalDays" value="${v.flipIntervalDays ?? ''}" required>
           <small>Default for this temperature: <span id="defint">${intervalFor(v.temperature)}</span> days</small></label>
         <label class="field"><span>Number of vials</span><input type="number" min="0" name="vials" value="${v.vials ?? 2}"></label>
-        <label class="field"><span>Responsible person</span><select name="ownerUid">${options([['', '— nobody —'], ...activeUsers().map((u) => [u.id, u.name])], v.ownerUid)}</select>
-          ${v.ownerHint && !v.ownerUid ? `<small>Imported as “${esc(v.ownerHint)}” — pick the matching person.</small><input type="hidden" name="ownerHint" value="${esc(v.ownerHint)}">` : ''}</label>
+        ${!admin ? '' : `<label class="field"><span>Responsible person</span><select name="ownerUid">${options([['', '— nobody —'], ...activeUsers().map((u) => [u.id, u.name])], v.ownerUid)}</select>
+          ${v.ownerHint && !v.ownerUid ? `<small>Imported as “${esc(v.ownerHint)}” — pick the matching person.</small><input type="hidden" name="ownerHint" value="${esc(v.ownerHint)}">` : ''}</label>`}
         ${s ? `<label class="field"><span>Health</span><select name="health">${options(Object.entries(HEALTH), v.health || 'good')}</select></label>`
             : `<label class="field"><span>Last flipped</span><input type="date" name="lastFlipped" value="${isoDay()}" max="${isoDay()}"></label>`}
         <label class="field full"><span>Notes</span><textarea name="notes" placeholder="Phenotype, how to recognise the balancer, special care…">${esc(v.notes)}</textarea></label>

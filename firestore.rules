@@ -2,8 +2,10 @@ rules_version = '2';
 
 // FlyStock security rules
 // Roles (stored in users/{uid}.role):
-//   admin    - full access, manages users and settings, can delete stocks
-//   user     - regular lab member: read everything, create/edit/flip/copy stocks
+//   admin    - PI / IT / stock manager: full access, manages users, settings and all stocks
+//   user     - lab member: sees all stocks; on lab stocks may only add notes and make copies;
+//              has full control over their OWN personal stocks (copies or new personal stocks)
+//   viewer   - sees only the genotype catalog (collection "catalog") and can request copies
 //   pending  - signed in but not yet approved by an admin: no access to data
 //   disabled - access revoked
 service cloud.firestore {
@@ -20,11 +22,17 @@ service cloud.firestore {
       return exists(myUserPath()) ? get(myUserPath()).data.role : 'none';
     }
     function isAdmin() { return signedIn() && myRole() == 'admin'; }
+    function isUser() { return signedIn() && myRole() == 'user'; }
     function isMember() { return signedIn() && myRole() in ['admin', 'user']; }
+    function isViewer() { return signedIn() && myRole() == 'viewer'; }
     function isBootstrapAdmin() {
       return signedIn()
         && request.auth.token.email_verified == true
         && request.auth.token.email in bootstrapAdmins();
+    }
+    // A personal stock that belongs to the signed-in user
+    function ownPersonal(data) {
+      return data.kind == 'personal' && data.ownerUid == request.auth.uid;
     }
 
     match /users/{uid} {
@@ -43,18 +51,45 @@ service cloud.firestore {
 
     match /stocks/{stockId} {
       allow read: if isMember();
-      // Deleting = marking as 'deleted' (a tombstone, so every device learns about it): admins only
-      allow create: if isMember() && request.resource.data.status != 'deleted';
-      allow update: if isMember()
-        && (request.resource.data.status != 'deleted' || isAdmin())
-        && (resource.data.status != 'deleted' || isAdmin());
+      allow create: if isAdmin()
+        // users: only their own personal stocks (new ones or copies), never as a deletion marker
+        || (isUser() && ownPersonal(request.resource.data) && request.resource.data.status != 'deleted');
+      allow update: if isAdmin()
+        // users: full control of their own personal stocks (incl. deleting = marking 'deleted'),
+        // but they cannot give them away or turn them into lab stocks
+        || (isUser() && ownPersonal(resource.data) && ownPersonal(request.resource.data))
+        // users making a copy of any stock: only the copy counter of the original may change, by +1
+        || (isUser()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['copyCount', 'updatedAt', 'updatedBy'])
+            && request.resource.data.copyCount == resource.data.get('copyCount', 0) + 1);
       allow delete: if isAdmin();
     }
 
-    // Activity log: members append, nobody rewrites history (admins may clean up)
+    // Genotype-only copy of the lab stocks, the only stock data viewers can see. Kept in sync by admins' devices.
+    match /catalog/{stockId} {
+      allow read: if isMember() || isViewer();
+      allow write: if isAdmin();
+    }
+
+    // Activity log: nobody rewrites history (admins may clean up)
     match /events/{eventId} {
       allow read: if isMember();
-      allow create: if isMember() && request.resource.data.by == request.auth.uid;
+      allow create: if request.resource.data.by == request.auth.uid
+        && (isAdmin()
+            || (isUser() && (
+                 // notes on any stock, and the "copy made" entry on the original
+                 request.resource.data.type in ['note', 'copy_made']
+                 // anything on their own personal stocks (checked after the write, so new stocks count)
+                 || ownPersonal(getAfter(/databases/$(database)/documents/stocks/$(request.resource.data.stockId)).data))));
+      allow update, delete: if isAdmin();
+    }
+
+    // Copy requests from viewers (and users) to the PI
+    match /requests/{requestId} {
+      allow create: if (isViewer() || isMember())
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if isAdmin() || (signedIn() && resource.data.requesterUid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 
@@ -63,13 +98,15 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Stock code counter
+    // Stock code counter: admins freely, users one step at a time (new personal stock)
     match /counters/{counterId} {
-      allow read, write: if isMember();
+      allow read: if isMember();
+      allow create: if isAdmin() || (isUser() && request.resource.data.next == 2);
+      allow update: if isAdmin() || (isUser() && request.resource.data.next == resource.data.next + 1);
     }
 
     match /settings/{docId} {
-      allow read: if isMember();
+      allow read: if isMember() || isViewer();
       allow write: if isAdmin();
     }
 

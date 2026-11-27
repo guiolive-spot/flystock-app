@@ -17,6 +17,15 @@ export const DEFAULT_SETTINGS = {
   locations: ['Incubator 1 (25 °C)', 'Incubator 2 (18 °C)', 'Bench rack', 'Nursery'],
   nurseryLocation: 'Nursery',
   emailNotifications: false, // needs the Firebase "Trigger Email" extension
+  requestEmails: '',         // who gets copy-request e-mails (comma separated); empty = all admins
+};
+
+export const ROLES = {
+  admin: 'Admin (PI / IT / stock manager)',
+  user: 'User',
+  viewer: 'Viewer',
+  pending: 'Pending approval',
+  disabled: 'Disabled',
 };
 
 export const STATUS = {
@@ -37,6 +46,8 @@ export const state = {
   stocks: [],
   stocksById: new Map(),
   users: [],
+  catalog: [],          // viewers: genotype-only list of lab stocks
+  pendingRequests: 0,   // admins: copy requests waiting for an answer
   loaded: false,
 };
 
@@ -143,6 +154,61 @@ export async function fetchStock(id) {
 /** Every stock this device knows (incl. archived & deleted) – for code uniqueness checks */
 export const allKnownStocks = () => [...known.values()];
 
+// ---------------------------------------------------------------- viewer catalog
+// Firestore rules work per document, so viewers cannot be shown "only some fields" of a stock.
+// Instead admins' devices keep a separate genotype-only copy of every living lab stock in "catalog".
+export const CATALOG_VERSION = 1;
+const CATALOG_FIELDS = ['code', 'name', 'genotype', 'chromosomes', 'balancers', 'markers'];
+export function catalogEntry(st) {
+  if (!st || (st.kind || 'lab') !== 'lab' || !isLive(st)) return null;
+  const o = {};
+  CATALOG_FIELDS.forEach((k) => { o[k] = st[k] ?? ''; });
+  return o;
+}
+const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Admins: make the catalog match the living lab stocks (first run, or the Admin page button). */
+export async function syncCatalog() {
+  if (!isAdmin()) return 0;
+  const existing = new Map((await getDocs(collection(db, 'catalog'))).docs.map((d) => [d.id, d.data()]));
+  const ops = [];
+  for (const st of known.values()) {
+    const want = catalogEntry(st);
+    const have = existing.get(st.id);
+    const strip = have ? Object.fromEntries(CATALOG_FIELDS.map((k) => [k, have[k] ?? ''])) : null;
+    if (want && !sameEntry(want, strip)) ops.push(['set', st.id, want]);
+    existing.delete(st.id);
+  }
+  for (const id of existing.keys()) {
+    const st = known.get(id);
+    if (!st || !catalogEntry(st)) ops.push(['delete', id]);
+  }
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    ops.slice(i, i + 400).forEach(([op, id, data]) => (op === 'set'
+      ? b.set(doc(db, 'catalog', id), { ...data, updatedAt: serverTimestamp() })
+      : b.delete(doc(db, 'catalog', id))));
+    await b.commit();
+  }
+  if (state.settings.catalogVersion !== CATALOG_VERSION) await saveSettings({ catalogVersion: CATALOG_VERSION });
+  return ops.length;
+}
+
+// ---------------------------------------------------------------- permissions
+export const role = () => state.profile?.role;
+export const isViewer = () => role() === 'viewer';
+export const isOwnPersonal = (st) => !!st && st.kind === 'personal' && st.ownerUid === state.authUser?.uid;
+/**
+ * What the signed-in person may do with a stock. Mirrors firestore.rules (which is what really enforces it).
+ * actions: view, note, copy, label, create, flip, move, edit, nursery, health, archive, delete
+ */
+export function can(action, st) {
+  if (isAdmin()) return true;
+  if (role() !== 'user') return false;
+  if (['view', 'note', 'copy', 'label', 'create'].includes(action)) return true;
+  return isOwnPersonal(st);
+}
+
 // Show our own changes immediately (also offline); the server copy replaces them when it arrives.
 function applyLocal(id, data, replace) {
   const resolved = {};
@@ -159,7 +225,17 @@ function stockBatch() {
     set(ref, data, opts) { b.set(ref, data, opts); if (ref.parent.id === 'stocks') local.push([ref.id, data, !opts?.merge]); return this; },
     update(ref, data) { b.update(ref, data); if (ref.parent.id === 'stocks') local.push([ref.id, data, false]); return this; },
     async commit() {
+      const ids = [...new Set(local.map(([id]) => id))];
+      const before = new Map(ids.map((id) => [id, catalogEntry(known.get(id))]));
       local.forEach(([id, d, r]) => applyLocal(id, d, r));
+      if (isAdmin()) {
+        for (const id of ids) {
+          const after = catalogEntry(known.get(id));
+          if (sameEntry(before.get(id), after)) continue;
+          if (after) b.set(doc(db, 'catalog', id), { ...after, updatedAt: serverTimestamp() });
+          else b.delete(doc(db, 'catalog', id));
+        }
+      }
       if (local.length) { rebuild(); emit(); }
       try { await b.commit(); } catch (e) {
         // undo the optimistic change by re-reading the server copy
@@ -183,10 +259,42 @@ export function startData() {
       .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''));
     gotUsers = true; ready();
   }, (e) => console.error('users', e)));
+  settingsLoaded = false;
+  unsubs.push(onSnapshot(doc(db, 'settings', 'lab'), (snap) => {
+    state.settings = { ...DEFAULT_SETTINGS, ...(snap.data() || {}) };
+    if (!snap.metadata.fromCache) settingsLoaded = true;
+    emit();
+  }, (e) => console.error('settings', e)));
+  if (isAdmin()) {
+    unsubs.push(onSnapshot(query(collection(db, 'requests'), where('status', '==', 'pending')), (snap) => {
+      state.pendingRequests = snap.size; emit();
+    }, (e) => console.error('requests', e)));
+    // First time after the roles update: build the viewers' catalog from the existing stocks
+    let catalogChecked = false;
+    const stopCheck = subscribe(() => {
+      if (catalogChecked || !state.loaded || !snapSettingsLoaded()) return;
+      catalogChecked = true;
+      if (state.settings.catalogVersion !== CATALOG_VERSION) syncCatalog().catch((e) => console.error('catalog', e));
+    });
+    unsubs.push(stopCheck);
+  }
+}
+let settingsLoaded = false;
+const snapSettingsLoaded = () => settingsLoaded;
+
+/** Viewers: only the settings and the genotype catalog */
+export function startViewerData() {
+  stopData();
   unsubs.push(onSnapshot(doc(db, 'settings', 'lab'), (snap) => {
     state.settings = { ...DEFAULT_SETTINGS, ...(snap.data() || {}) };
     emit();
   }, (e) => console.error('settings', e)));
+  unsubs.push(onSnapshot(collection(db, 'catalog'), (snap) => {
+    state.catalog = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    state.loaded = true;
+    emit();
+  }, (e) => { console.error('catalog', e); state.loaded = true; emit(); }));
 }
 
 // ---------------------------------------------------------------- profile / auth
@@ -333,6 +441,7 @@ function cleanStockInput(data) {
 }
 
 export async function createStock(data, { parent = null, eventNote = '' } = {}) {
+  if (!isAdmin()) data = { ...data, kind: 'personal', ownerUid: me().uid };
   const clean = cleanStockInput(data);
   const lastFlipped = data.lastFlipped ? toDate(data.lastFlipped) : new Date();
   const stockRef = doc(collection(db, 'stocks'));
@@ -366,6 +475,7 @@ export async function createStock(data, { parent = null, eventNote = '' } = {}) 
       updatedAt: serverTimestamp(), updatedBy: me().uid,
     };
     tx.set(stockRef, stock);
+    if (isAdmin() && catalogEntry(stock)) tx.set(doc(db, 'catalog', stockRef.id), { ...catalogEntry(stock), updatedAt: serverTimestamp() });
     created = stock;
     tx.set(evRef, eventData({ id: stockRef.id, code, name: clean.name }, parent ? 'copied' : 'created', eventNote,
       parent ? { fromId: parent.id, fromCode: parent.code, owner: clean.ownerName, location: clean.location } : {}));
@@ -381,6 +491,7 @@ export async function createStock(data, { parent = null, eventNote = '' } = {}) 
 }
 
 export async function updateStock(stock, data, note = '') {
+  if (!isAdmin()) data = { ...data, kind: 'personal', ownerUid: stock.ownerUid };
   const clean = cleanStockInput({ ...stock, ...data });
   const changed = {};
   for (const [k, v] of Object.entries(clean)) {
@@ -498,8 +609,8 @@ export async function deleteStock(stock) {
   // Keep a tiny tombstone so every device's local copy learns about the deletion
   const batch = stockBatch();
   batch.set(doc(db, 'stocks', stock.id), {
-    code: stock.code, status: 'deleted', deletedAt: serverTimestamp(), deletedBy: me().name,
-    updatedAt: serverTimestamp(), updatedBy: me().uid,
+    code: stock.code, kind: stock.kind || 'lab', ownerUid: stock.ownerUid || '', status: 'deleted',
+    deletedAt: serverTimestamp(), deletedBy: me().name, updatedAt: serverTimestamp(), updatedBy: me().uid,
   });
   batch.set(eventRef(), eventData(stock, 'deleted', '', { genotype: stock.genotype }));
   await batch.commit();
@@ -606,9 +717,9 @@ export async function importStocks(rows, { fileName = '', mapping = {}, onProgre
   });
 
   let done = 0;
-  for (let i = 0; i < rows.length; i += 200) {
+  for (let i = 0; i < rows.length; i += 150) {
     const batch = stockBatch();
-    for (const r of rows.slice(i, i + 200)) {
+    for (const r of rows.slice(i, i + 150)) {
       const clean = cleanStockInput(r);
       const lastFlipped = r.lastFlipped ? toDate(r.lastFlipped) : new Date();
       const ref = doc(collection(db, 'stocks'));
@@ -623,7 +734,7 @@ export async function importStocks(rows, { fileName = '', mapping = {}, onProgre
         clean.legacyCode ? { previousId: clean.legacyCode } : {}));
     }
     await batch.commit();
-    done = Math.min(rows.length, i + 200);
+    done = Math.min(rows.length, i + 150);
     onProgress?.(done, rows.length);
   }
   await updateDoc(importRef, { imported: done, status: 'done' });
@@ -640,9 +751,9 @@ export function watchImports(cb) {
 export async function undoImport(importId) {
   const snap = await getDocs(query(collection(db, 'stocks'), where('importId', '==', importId)));
   const docs = snap.docs;
-  for (let i = 0; i < docs.length; i += 400) {
+  for (let i = 0; i < docs.length; i += 200) {
     const batch = stockBatch();
-    docs.slice(i, i + 400).filter((d) => d.get('status') !== 'deleted').forEach((d) => batch.set(d.ref, {
+    docs.slice(i, i + 200).filter((d) => d.get('status') !== 'deleted').forEach((d) => batch.set(d.ref, {
       code: d.get('code'), status: 'deleted', importId, deletedAt: serverTimestamp(), deletedBy: me().name,
       updatedAt: serverTimestamp(), updatedBy: me().uid,
     }));
@@ -650,4 +761,42 @@ export async function undoImport(importId) {
   }
   await updateDoc(doc(db, 'imports', importId), { status: 'undone', undoneAt: serverTimestamp(), undoneBy: me().name });
   return docs.length;
+}
+
+// ---------------------------------------------------------------- copy requests (viewers → PI)
+export async function createRequest(stocks, message = '') {
+  const ref = doc(collection(db, 'requests'));
+  await setDoc(ref, {
+    requesterUid: state.authUser.uid,
+    requesterName: state.profile?.name || state.authUser.displayName || '',
+    requesterEmail: state.authUser.email || '',
+    items: stocks.map((x) => ({ id: x.id, code: x.code || '', name: x.name || '', genotype: x.genotype || '' })),
+    message: message || '',
+    status: 'pending',
+    emailed: false,
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+/** The signed-in person's own requests (newest first) */
+export function watchMyRequests(cb) {
+  const q = query(collection(db, 'requests'), where('requesterUid', '==', state.authUser.uid));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (toDate(b.createdAt)?.getTime() || Date.now()) - (toDate(a.createdAt)?.getTime() || Date.now()))),
+  (e) => { console.error(e); cb([]); });
+}
+
+/** Admins: latest requests */
+export function watchRequests(cb) {
+  const q = query(collection(db, 'requests'), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.error(e); cb([]); });
+}
+
+/** Admins: answer a request. The e-mail script tells the requester. */
+export async function answerRequest(id, status, reply = '') {
+  await updateDoc(doc(db, 'requests', id), {
+    status, reply: reply || '', handledBy: me().name, handledByEmail: state.authUser.email || '',
+    handledAt: serverTimestamp(), requesterNotified: false,
+  });
 }

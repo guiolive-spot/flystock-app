@@ -20,6 +20,10 @@ Setting up your own copy takes about 30 minutes and needs no programming; see [S
 |---|---|
 | ![Import with column matching](docs/screenshots/import-mapping.png) | ![Printable QR labels](docs/screenshots/labels.png) |
 
+| Viewer: catalog and copy request (phone) | Admin: copy requests inbox |
+|---|---|
+| ![Viewer catalog with stocks selected](docs/screenshots/viewer-catalog.png) | ![Copy requests inbox](docs/screenshots/admin-requests.png) |
+
 ## Features
 
 | | |
@@ -31,13 +35,21 @@ Setting up your own copy takes about 30 minutes and needs no programming; see [S
 | **Nursery** | "Send to nursery" records the reason (weak, mites, mold…), moves the stock to the nursery, and switches it to a shorter flip schedule. "Return" puts it back where it was. |
 | **History & audit** | Every action (created, flipped, moved, copied, nursery, edits, notes) is logged with who did it and when. There's a full activity log you can export to CSV. |
 | **QR labels** | Print vial/box labels with a QR code. Scanning one with a phone camera opens that stock. |
-| **Users & roles** | Google sign-in. New people stay *pending* until an admin approves them. Roles are **Admin**, **Lab member**, **Pending** and **Disabled**, and admins can change anyone's role. The rules are enforced on the server (`firestore.rules`), not just in the app. |
+| **Users & roles** | Google sign-in. New people stay *pending* until an admin approves them as **User** or **Viewer** (see [Roles](#roles)). The rules are enforced on the server (`firestore.rules`), not just in the app. |
+| **Copy requests** | Viewers browse a genotype-only catalog, tick the stocks they want and click **Request stock copy**. The PI gets an e-mail with their name and address, and answers from the app's **Requests** inbox. |
 | **Import / export** | Import any lab's spreadsheet (Excel/CSV/paste) with column matching, preview, template and undo. Export everything to CSV. |
 | **Offline** | Works with poor Wi-Fi: changes show immediately and sync when the connection comes back. |
 | **Backups** | One-click Excel backup, plus a free automatic weekly backup to a Google Sheet in your Drive. |
 
-Lab members can add, edit, flip, copy, move and archive stocks. Only admins can delete stocks,
-manage users and change lab settings.
+### Roles
+| Role | What they can do |
+|---|---|
+| **Admin** (PI / IT / stock manager) | Everything: all stocks, users and roles, settings, import, backups, copy requests. There can be several admins. |
+| **User** (lab member) | Sees all stocks and their history. On **lab stocks**: only **add notes** and **make a copy** (and print labels). Copies they make, and new stocks they create, are **their personal stocks**, which they fully manage: flip, move, edit, nursery, archive, delete. |
+| **Viewer** | Sees only a **catalog** of the living lab stocks: code, name, genotype, chromosomes, balancers and markers. No locations, people, notes or history. Can select stocks and **request copies** from the PI. |
+| *Pending / Disabled* | No access (waiting for approval / access removed). |
+
+Admins change anyone's role in **Admin → Users**.
 
 ---
 
@@ -107,8 +119,8 @@ The app is now live at `https://YOUR-PROJECT-ID.web.app`. Open it, sign in with 
 go to **Admin** to set the lab name, code prefix, locations and flip intervals.
 
 ### 4. Invite the lab
-Send the link to the lab. Each person signs in with Google and appears in **Admin → Users** as *pending*.
-Click **Approve**, or set them to Admin.
+Send the link to the lab (and to collaborators who should see your catalog). Each person signs in with Google and
+appears in **Admin → Users** as *pending*. Click **Approve as user** or **as viewer**, or pick any role from the list.
 
 **Install on phones:** Android/Chrome: menu → *Install app* / *Add to Home screen*.
 iPhone/Safari: Share → *Add to Home Screen*.
@@ -146,16 +158,20 @@ There are three levels. Each person picks *my stocks / all stocks / none* in **M
 **Admin → Backups → Download full backup (Excel).** The file has every stock (including archived), the complete
 history and the member list.
 
-### Automatic weekly backup to Google Drive (free, ~5 minutes, once)
-A small Google Apps Script copies everything into a Google Sheet in your Drive every Monday at about 03:00.
-It runs on Google's servers, so it works even if nobody opens FlyStock. It doesn't need a paid Firebase plan.
+### Automatic weekly backup and copy-request e-mails (free, ~5 minutes, once)
+A small Google Apps Script, running on Google's servers (it works even if nobody opens FlyStock), does two jobs.
+It doesn't need a paid Firebase plan.
+- **Every Monday at about 03:00** it copies everything into a Google Sheet in your Drive.
+- **Every 5 minutes** it e-mails new **copy requests** to the PI and tells requesters when you answer them
+  (see [Copy requests by e-mail](#copy-requests-by-e-mail)).
 
 1. Sign in to <https://script.google.com> with the **Google account that created the Firebase project**, then click **New project**.
 2. Replace the editor's content with [`backup/FlyStockBackup.gs`](backup/FlyStockBackup.gs). At the top, set
    `PROJECT_ID` to your Firebase project ID.
 3. **Project Settings** (gear icon) → tick **Show "appsscript.json" manifest file in editor**. Back in the editor,
    replace `appsscript.json` with [`backup/appsscript.json`](backup/appsscript.json).
-4. Save. Choose the function **`installWeeklyBackup`** and click **Run**. Google asks for permission, so click **Allow**.
+4. Save. Choose the function **`installEverything`** and click **Run**. Google asks for permission, so click **Allow**.
+   (Choose `installWeeklyBackup` instead if you only want the backup.)
    If you see "Google hasn't verified this app", that's normal for your own script: click *Advanced → Go to … (unsafe)*.
 5. A spreadsheet called **FlyStock backup** appears in your Drive. **Admin → Backups** in the app now shows the date
    of the last backup, and turns yellow if no backup has run for more than 8 days.
@@ -171,7 +187,19 @@ The script never overwrites a good backup with an empty one.
 
 If step 4 fails with *"Cloud Firestore API has not been used in project …"*: in the Apps Script editor go to
 Project Settings → *Google Cloud Platform (GCP) Project* → **Change project** and enter your Firebase project's number
-(Firebase console → Project settings → *Project number*), then run `installWeeklyBackup` again.
+(Firebase console → Project settings → *Project number*), then run `installEverything` again.
+
+### Copy requests by e-mail
+When a viewer requests copies, the request appears in **Requests** (admins; the badge shows how many are waiting).
+With the script above installed:
+- **Within ~5 minutes** an e-mail goes to the addresses in **Admin → Lab settings → "Copy requests are e-mailed to"**,
+  or to all admins if that's empty. It contains the requester's name and e-mail, the stocks (code, name, genotype) and
+  their message. **Replying goes straight to the requester.**
+- When you click **Mark as done** or **Decline** in FlyStock (optionally with a message), the requester is told by e-mail.
+
+E-mails are sent from the Google account that installed the script, within Gmail's daily limit (about 100 a day for
+personal accounts, more for institutional ones).
+
 
 ### Restoring
 Download the backup sheet as Excel (Google Sheets: *File → Download → .xlsx*), or use a file from *Download full
@@ -259,7 +287,8 @@ Set `useEmulators: true` in `config.js` and run `firebase emulators:start`. Then
 public/            the web app (no build step: plain HTML/CSS/JS modules)
   config.js        ← your Firebase keys
   js/data.js       data model & all operations (codes, flips, nursery, copies, log)
-  js/views/*.js    pages (dashboard, stocks, stock detail, nursery, activity, admin, import, profile, labels)
+  js/views/*.js    pages (dashboard, stocks, stock detail, nursery, activity, admin, import, profile, labels,
+                   catalog and requests for viewers/copy requests)
   sw.js            offline cache + background push
 firestore.rules    server-side permissions (roles)  ← your admin e-mail
 backup/            Google Apps Script for the automatic weekly Drive backup
@@ -267,11 +296,24 @@ functions/         optional daily reminder (push + e-mail)
 LICENSE            MIT license
 ```
 
+## Updating an existing installation
+Download the latest version, keep your own `public/config.js`, `firestore.rules` (your admin e-mail), `.firebaserc`
+and `backup/FlyStockBackup.gs` settings, then run `firebase deploy --only hosting,firestore`. Your stocks are never
+touched by a deploy.
+
+When updating **to the version with roles** (User / Viewer, copy requests):
+- Existing lab members keep the role **User**, which now has the new limits: on lab stocks only notes and copies.
+- The viewers' catalog is built automatically the first time an admin opens the app afterwards.
+- To get request e-mails, paste the new `backup/FlyStockBackup.gs` and `backup/appsscript.json` into your script
+  (keep your `PROJECT_ID`), then run **`installEverything`** once and allow the new "send e-mail" permission.
+
 ## Data model (Firestore)
-- `users/{uid}`: name, email, role (`admin|user|pending|disabled`), notify prefs, push tokens
+- `users/{uid}`: name, email, role (`admin|user|viewer|pending|disabled`), notify prefs, push tokens
 - `stocks/{id}`: code, name, genotype, kind (`lab|personal`), status (`active|nursery|archived|deleted`, where
   `deleted` is a small marker left by a deletion), location,
   position, temperature, flipIntervalDays, lastFlipped, nextFlipDue, ownerUid, parentId/parentCode, nursery{…}, health…
 - `events/{id}`: activity log (stockId, type, note, details, by, at)
 - `imports/{id}`: import history (file, who, count, column mapping) — used for undo
+- `catalog/{id}`: genotype-only copy of each living lab stock (what viewers see), kept in sync by admins' devices
+- `requests/{id}`: copy requests (requester name and e-mail, stocks, message, status, answer)
 - `settings/lab`, `settings/backup` (last automatic backup), `counters/stocks`

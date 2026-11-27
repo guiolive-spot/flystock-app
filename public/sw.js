@@ -1,12 +1,12 @@
 /* FlyStock service worker: offline app shell + background push notifications */
-const CACHE = 'flystock-v4';
+const CACHE = 'flystock-v5';
 const SHELL = [
   './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png',
   './js/app.js', './js/firebase.js', './js/data.js', './js/ui.js',
   './js/views/dashboard.js', './js/views/stocks.js', './js/views/stock.js',
   './js/views/forms.js', './js/views/nursery.js', './js/views/activity.js',
-  './js/views/admin.js', './js/views/profile.js', './js/views/labels.js', './js/views/import.js', './js/backup.js'
+  './js/views/admin.js', './js/views/profile.js', './js/views/labels.js', './js/views/import.js', './js/backup.js', './js/views/catalog.js', './js/views/requests.js'
 ];
 
 self.addEventListener('install', (e) => {
