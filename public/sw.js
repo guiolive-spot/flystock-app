@@ -1,5 +1,5 @@
 /* FlyStock service worker: offline app shell + background push notifications */
-const CACHE = 'flystock-v6';
+const CACHE = 'flystock-v7';
 const SHELL = [
   './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png',

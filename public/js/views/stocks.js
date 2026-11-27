@@ -143,6 +143,7 @@ export function renderStocks(el) {
       <select name="sort" aria-label="Sort">${options(Object.entries(SORTS).map(([k, v]) => [k, 'Sort: ' + v[0]]), f.sort)}</select>
     </div>
     <div id="bulk"></div>
+    <label class="selectall" id="selall-row"><input type="checkbox" id="selall"> <span id="selall-text">Select all</span></label>
     <div class="list" id="list"></div>`;
 
   const list = el.querySelector('#list');
@@ -162,8 +163,22 @@ export function renderStocks(el) {
       : '<div class="empty">No stocks match. <a href="#/new">Add a stock</a></div>';
     drawBulk();
   };
+  // "Select all" checkbox above the list: ticks/unticks every stock currently shown (after filters)
+  const selAll = el.querySelector('#selall');
+  const syncSelectAll = () => {
+    const n = current.filter((s) => selected.has(s.id)).length;
+    el.querySelector('#selall-row').hidden = !current.length;
+    selAll.checked = !!current.length && n === current.length;
+    selAll.indeterminate = n > 0 && n < current.length;
+    el.querySelector('#selall-text').textContent = `Select all ${current.length} shown`;
+  };
+  selAll.addEventListener('change', () => {
+    current.forEach((s) => (selAll.checked ? selected.add(s.id) : selected.delete(s.id)));
+    draw();
+  });
   const drawBulk = () => {
     [...selected].forEach((id) => { if (!state.stocksById.has(id)) selected.delete(id); });
+    syncSelectAll();
     bulk.innerHTML = selected.size ? `
       <div class="bulkbar">
         <b>${selected.size} selected</b>

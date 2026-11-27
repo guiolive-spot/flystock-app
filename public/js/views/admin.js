@@ -145,8 +145,14 @@ export function renderAdmin(el) {
   // ---- import / export
   el.querySelector('#rebuild-catalog').onclick = async (e) => {
     e.target.disabled = true;
-    try { const n = await syncCatalog(); toast(n ? `Viewer catalog updated (${n} change${n === 1 ? '' : 's'}) ✓` : 'Viewer catalog is up to date ✓'); }
-    catch (err) { showError(err); }
+    try {
+      const n = await syncCatalog();
+      const total = state.stocks.filter((x) => (x.kind || 'lab') === 'lab' && (x.status === 'active' || x.status === 'nursery')).length;
+      toast(n ? `Viewer catalog updated: ${n} change${n === 1 ? '' : 's'} · ${total} lab stocks listed ✓` : `Viewer catalog is up to date: ${total} lab stocks listed ✓`);
+    } catch (err) {
+      toast(`Could not publish the viewer catalog: ${err?.code === 'permission-denied'
+        ? 'permission denied. Deploy the latest firestore.rules (firebase deploy --only hosting,firestore).' : (err?.message || err)}`, 'error');
+    }
     e.target.disabled = false;
   };
   el.querySelector('#exportall').onclick = () => loadArchived().then(() => exportCSV(state.stocks)).catch(showError);

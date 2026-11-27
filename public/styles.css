@@ -277,3 +277,5 @@ h2 svg, h3 svg { width: 20px; height: 20px; vertical-align: -4px; }
 .catalog-row .main { cursor: pointer; }
 .roles-help { margin: 0 0 12px; padding-left: 18px; }
 .roles-help li { margin: 2px 0; }
+.selectall { display: flex; align-items: center; gap: 10px; padding: 2px 12px 8px; font-size: .9rem; color: var(--muted); cursor: pointer; width: fit-content; }
+.selectall input { margin: 0; }

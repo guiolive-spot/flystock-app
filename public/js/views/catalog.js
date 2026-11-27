@@ -17,6 +17,7 @@ export function renderCatalog(el) {
       The lab will receive your name, e-mail and the list of stocks.</p>
     <div class="filters"><input type="search" id="q" placeholder="Search code, name, genotype, balancer, marker…" aria-label="Search"></div>
     <div id="bar"></div>
+    <label class="selectall" id="selall-row"><input type="checkbox" id="selall"> <span id="selall-text">Select all</span></label>
     <div class="list" id="list"></div>`;
 
   const list = el.querySelector('#list');
@@ -31,8 +32,18 @@ export function renderCatalog(el) {
     });
   };
 
+  const selAll = el.querySelector('#selall');
+  selAll.addEventListener('change', () => {
+    matches().forEach((s) => (selAll.checked ? selected.add(s.id) : selected.delete(s.id)));
+    draw();
+  });
   const drawBar = (shown) => {
     [...selected].forEach((id) => { if (!state.catalog.some((s) => s.id === id)) selected.delete(id); });
+    const n = shown.filter((s) => selected.has(s.id)).length;
+    el.querySelector('#selall-row').hidden = !shown.length;
+    selAll.checked = !!shown.length && n === shown.length;
+    selAll.indeterminate = n > 0 && n < shown.length;
+    el.querySelector('#selall-text').textContent = `Select all ${shown.length} shown`;
     bar.innerHTML = selected.size ? `
       <div class="bulkbar">
         <b>${selected.size} selected</b>
@@ -62,7 +73,8 @@ export function renderCatalog(el) {
         </div>
         <span></span>
       </label>`).join('')
-      : `<div class="empty">${state.catalog.length ? 'No stocks match your search.' : 'The catalog is empty for now.'}</div>`;
+      : `<div class="empty">${state.catalog.length ? 'No stocks match your search.'
+        : 'No stocks are listed yet. The lab’s admin can publish the catalog by opening FlyStock (Admin → “Rebuild viewer catalog”).'}</div>`;
     drawBar(shown);
   };
 

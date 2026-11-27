@@ -3,7 +3,7 @@ import {
   db, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy,
   limit, runTransaction, serverTimestamp, Timestamp, writeBatch, getDocs, arrayUnion, getDocsFromCache, startAfter,
 } from './firebase.js';
-import { DAY, toDate } from './ui.js';
+import { DAY, toDate, toast } from './ui.js';
 
 export const DEFAULT_SETTINGS = {
   labName: 'My Fly Lab',
@@ -167,6 +167,14 @@ export function catalogEntry(st) {
 }
 const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// Make problems visible to the admin instead of failing silently
+function catalogError(e) {
+  console.error('catalog', e);
+  toast(`Could not publish the viewer catalog: ${e?.code === 'permission-denied'
+    ? 'permission denied. Deploy the latest firestore.rules (firebase deploy --only hosting,firestore).'
+    : (e?.message || e)}`, 'error');
+}
+
 /** Admins: make the catalog match the living lab stocks (first run, or the Admin page button). */
 export async function syncCatalog() {
   if (!isAdmin()) return 0;
@@ -260,7 +268,8 @@ export function startData() {
     gotUsers = true; ready();
   }, (e) => console.error('users', e)));
   settingsLoaded = false;
-  unsubs.push(onSnapshot(doc(db, 'settings', 'lab'), (snap) => {
+  // includeMetadataChanges: also hear "confirmed by the server" when nothing changed (needed for the catalog check)
+  unsubs.push(onSnapshot(doc(db, 'settings', 'lab'), { includeMetadataChanges: true }, (snap) => {
     state.settings = { ...DEFAULT_SETTINGS, ...(snap.data() || {}) };
     if (!snap.metadata.fromCache) settingsLoaded = true;
     emit();
@@ -274,7 +283,7 @@ export function startData() {
     const stopCheck = subscribe(() => {
       if (catalogChecked || !state.loaded || !snapSettingsLoaded()) return;
       catalogChecked = true;
-      if (state.settings.catalogVersion !== CATALOG_VERSION) syncCatalog().catch((e) => console.error('catalog', e));
+      if (state.settings.catalogVersion !== CATALOG_VERSION) syncCatalog().catch(catalogError);
     });
     unsubs.push(stopCheck);
   }

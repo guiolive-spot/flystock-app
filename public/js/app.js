@@ -19,7 +19,7 @@ const app = document.getElementById('app');
 export let swRegistration = null;
 
 // Shown in the profile page and sidebar, so you can tell which version a device is running
-export const APP_VERSION = '2026.11.27';
+export const APP_VERSION = '2026.11.27.2';
 
 if ('serviceWorker' in navigator) {
   // updateViaCache 'none': always ask the server for a newer sw.js
