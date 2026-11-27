@@ -1,6 +1,6 @@
 # FlyStock – Drosophila stock manager
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24605636.svg)](https://doi.org/10.5281/zenodo.24605636)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24605635.svg)](https://doi.org/10.5281/zenodo.24605635)
 
 A free, open-source web app for managing a lab's *Drosophila melanogaster* stocks: where every stock is,
 who is responsible for it, when it needs flipping, which ones are in the nursery, and which student copies
@@ -287,8 +287,11 @@ emulators (below).
 ## How to cite
 If you use FlyStock, please cite:
 
-> Barbosa, G. O. (2026). *FlyStock: a free web app for managing Drosophila stock collections* (Version 1.0.0) [Computer software].
-> Zenodo. https://doi.org/10.5281/zenodo.24605636
+> Barbosa, G. O. (2026). *FlyStock: a free web app for managing Drosophila stock collections* [Computer software].
+> Zenodo. https://doi.org/10.5281/zenodo.24605635
+
+This DOI always points to the latest version. To cite a specific version, use its own DOI from the
+[Zenodo record](https://doi.org/10.5281/zenodo.24605635) (for example, version 1.0.0: https://doi.org/10.5281/zenodo.24605636).
 
 GitHub's **"Cite this repository"** button (right side of the repository page) gives this citation in APA and BibTeX formats.
 
