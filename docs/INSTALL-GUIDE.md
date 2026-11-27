@@ -1,5 +1,7 @@
 # Installing FlyStock in your lab: step-by-step guide
 
+*[Versão em português](GUIA-INSTALACAO.md) · Printable PDF: [English](FlyStock-installation-guide.pdf) · [Português](FlyStock-guia-de-instalacao.pdf)*
+
 This guide is for people with **no programming experience**. You don't need to write or edit any code.
 You will click through a few websites, download one file, and type **three short commands** that you can copy
 from this page.

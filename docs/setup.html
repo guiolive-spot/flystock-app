@@ -46,7 +46,8 @@
     <img src="setup-icon.svg" alt="">
     <div><h1>FlyStock setup</h1><div class="muted">Get FlyStock ready for your lab, with no file editing</div></div>
   </header>
-  <p class="muted small">This page is part of the <a href="../INSTALL-GUIDE.md" id="guide-link">step-by-step installation guide</a>.
+  <p class="muted small">This page is part of the <a href="../INSTALL-GUIDE.md" id="guide-link">step-by-step installation guide</a>
+    (<a href="../GUIA-INSTALACAO.md" id="guide-link-pt">em português</a>).
     Do Parts 1–4 of the guide first (create your free Firebase project), then come back here.
     <b>Everything happens in your browser:</b> nothing you type on this page is sent anywhere.</p>
 
@@ -92,7 +93,8 @@
     <ol>
       <li><b>Unzip</b> the file you just downloaded. You get a folder called <code>flystock</code>
         (Windows: right-click → <i>Extract All</i>; Mac: double-click; Linux: right-click → <i>Extract Here</i>).</li>
-      <li>Continue with <b>Part 6 – Publish FlyStock</b> in the <a href="../INSTALL-GUIDE.md#part-6--publish-flystock" id="guide-link-2">installation guide</a>.</li>
+      <li>Continue with <b>Part 6 – Publish FlyStock</b> in the <a href="../INSTALL-GUIDE.md#part-6--publish-flystock" id="guide-link-2">installation guide</a>
+        (<a href="../GUIA-INSTALACAO.md#parte-6--publicar-o-flystock" id="guide-link-pt-2">Parte 6 em português</a>).</li>
     </ol>
     <p class="small muted"><b>Updating FlyStock later:</b> come back to this page and click <b>Download my FlyStock</b> again; this computer
       remembers what you entered. Then publish it the same way (Part 6). Your stocks are never affected by an update.</p>
@@ -113,6 +115,9 @@
   const guideUrl = `https://github.com/${repo}/blob/${BRANCH}/docs/INSTALL-GUIDE.md`;
   document.getElementById('guide-link').href = guideUrl;
   document.getElementById('guide-link-2').href = guideUrl + '#part-6--publish-flystock';
+  const guidePt = `https://github.com/${repo}/blob/${BRANCH}/docs/GUIA-INSTALACAO.md`;
+  document.getElementById('guide-link-pt').href = guidePt;
+  document.getElementById('guide-link-pt-2').href = guidePt + '#parte-6--publicar-o-flystock';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

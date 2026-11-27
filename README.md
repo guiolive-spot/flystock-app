@@ -11,6 +11,8 @@ were made from which lab stock.
 - **Bring your existing spreadsheet:** the importer adapts to any column layout.
 
 > ### 👉 New here? Follow the **[step-by-step installation guide](docs/INSTALL-GUIDE.md)**
+> 🇧🇷 **[Guia de instalação em português](docs/GUIA-INSTALACAO.md)** · 🖨️ PDF: [English](docs/FlyStock-installation-guide.pdf) · [Português](docs/FlyStock-guia-de-instalacao.pdf)
+>
 > It's written for people with no coding experience. The **[setup page](https://guiolive-spot.github.io/flystock-app/setup.html)**
 > gives you FlyStock already configured for your lab, so no file editing is needed. About 45 minutes, once.
 
