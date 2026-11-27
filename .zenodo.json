@@ -1,0 +1,24 @@
+{
+  "title": "FlyStock: a free web app for managing Drosophila stock collections",
+  "upload_type": "software",
+  "description": "<p>FlyStock is a free, open-source web application (progressive web app) for managing a laboratory's <i>Drosophila melanogaster</i> stock collection. It runs in any browser and can be installed on phones.</p><p>Features: a unique code for every stock (copies inherit the parent's code), locations and responsible people, flip reminders based on temperature, a nursery workflow for weak or contaminated stocks, lab-stock-to-student copies with lineage, a full activity log, printable QR labels, import of existing spreadsheets of any layout, Excel backups and an automatic weekly backup to Google Drive, and Google sign-in with three roles (admin, user, viewer). Viewers see a genotype-only catalog and can request stock copies, which are e-mailed to the PI.</p><p>Each lab runs its own copy on a free Google Firebase project, so the data stays in the lab's own account. A step-by-step installation guide (English and Portuguese) and a setup page are included for users without programming experience.</p>",
+  "creators": [
+    { "name": "Barbosa, Guilherme Oliveira" }
+  ],
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "Drosophila melanogaster",
+    "fly stocks",
+    "stock management",
+    "laboratory management",
+    "laboratory software",
+    "progressive web app",
+    "Firebase",
+    "open source"
+  ],
+  "related_identifiers": [
+    { "identifier": "https://github.com/guiolive-spot/flystock-app", "relation": "isSupplementTo", "scheme": "url" }
+  ]
+}
