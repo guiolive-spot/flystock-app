@@ -282,6 +282,14 @@ Bug reports and improvements are welcome. Please open an issue or a pull request
 HTML/CSS/JavaScript with no build step, so you can edit the files in `public/` directly and test with the Firebase
 emulators (below).
 
+## Funding
+FlyStock was supported by the National Council for Scientific and Technological Development (CNPq) and the Ministry of Science, Technology and Innovation (MCTI), Brazil, through the RENAMA 2026 call (process no. 402637/2026-7; principal investigator: Helena Maria Marcolla Araujo), project "Rede de pesquisa e inovação em modelo animal Drosophila melanogaster como Nova Metodologia de Abordagem (NAM) para o estudo de doenças humanas de base genética".
+
+*Este trabalho contou com o apoio do Conselho Nacional de Desenvolvimento Científico e Tecnológico (CNPq) e do
+Ministério da Ciência, Tecnologia e Inovação (MCTI), por meio da Chamada RENAMA 2026 (Processo nº 402637/2026-7;
+solicitante: Helena Maria Marcolla Araujo), projeto "Rede de pesquisa e inovação em modelo animal Drosophila melanogaster
+como Nova Metodologia de Abordagem (NAM) para o estudo de doenças humanas de base genética".*
+
 ## License
 [MIT](LICENSE): free to use, change and share, including for other labs and institutions.
 

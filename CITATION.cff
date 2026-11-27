@@ -18,6 +18,7 @@ url: "https://github.com/guiolive-spot/flystock-app"
 license: MIT
 version: "1.0.0"
 date-released: "2026-11-27"
+# Funding: CNPq / MCTI, RENAMA 2026 call, process no. 402637/2026-7 (PI: Helena Maria Marcolla Araujo)
 keywords:
   - Drosophila melanogaster
   - fly stocks
