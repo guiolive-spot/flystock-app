@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: "Barbosa"
     given-names: "Guilherme Oliveira"
+    affiliation: "Institute of Biology, University of Campinas (UNICAMP)"
 abstract: >-
   FlyStock is a free, open-source web application for managing a laboratory's
   Drosophila melanogaster stock collection: unique stock codes, locations, flip
