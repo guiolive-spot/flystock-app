@@ -1,5 +1,7 @@
 # FlyStock – Drosophila stock manager
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24605636.svg)](https://doi.org/10.5281/zenodo.24605636)
+
 A free, open-source web app for managing a lab's *Drosophila melanogaster* stocks: where every stock is,
 who is responsible for it, when it needs flipping, which ones are in the nursery, and which student copies
 were made from which lab stock.
@@ -281,6 +283,14 @@ Time zone names use the standard list, e.g. `Europe/London`, `America/New_York`,
 Bug reports and improvements are welcome. Please open an issue or a pull request. The app is plain
 HTML/CSS/JavaScript with no build step, so you can edit the files in `public/` directly and test with the Firebase
 emulators (below).
+
+## How to cite
+If you use FlyStock, please cite:
+
+> Barbosa, G. O. (2026). *FlyStock: a free web app for managing Drosophila stock collections* (Version 1.0.0) [Computer software].
+> Zenodo. https://doi.org/10.5281/zenodo.24605636
+
+GitHub's **"Cite this repository"** button (right side of the repository page) gives this citation in APA and BibTeX formats.
 
 ## Funding
 FlyStock was supported by the National Council for Scientific and Technological Development (CNPq) and the Ministry of Science, Technology and Innovation (MCTI), Brazil, through the RENAMA 2026 call (process no. 402637/2026-7; principal investigator: Helena Maria Marcolla Araujo), project "Rede de pesquisa e inovação em modelo animal Drosophila melanogaster como Nova Metodologia de Abordagem (NAM) para o estudo de doenças humanas de base genética".

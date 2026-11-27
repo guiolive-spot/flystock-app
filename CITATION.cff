@@ -13,6 +13,7 @@ abstract: >-
   reminders, nursery workflow, student copies with lineage, activity log, QR
   labels, spreadsheet import, backups, and Google sign-in with admin, user and
   viewer roles. Each lab runs its own copy on a free Firebase project.
+doi: "10.5281/zenodo.24605636"
 repository-code: "https://github.com/guiolive-spot/flystock-app"
 url: "https://github.com/guiolive-spot/flystock-app"
 license: MIT
